@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+.env
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+test-results/
+reports/dora.png
