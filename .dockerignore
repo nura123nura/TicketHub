@@ -1,0 +1,13 @@
+.git
+.venv
+venv
+__pycache__
+*.db
+tests
+docs
+notebooks
+data
+loadtest
+dashboard
+evals
+scripts
