@@ -1,0 +1,13 @@
+-r requirements.txt
+pytest==9.1.1
+ruff==0.17.6
+playwright==1.63.0
+pytest-playwright
+matplotlib
+numpy
+pandas
+streamlit
+nbformat
+jupyter
+tiktoken
+openpyxl

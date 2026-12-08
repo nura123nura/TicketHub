@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="wrap">
+    <h1>{{ t("hero.title") }}</h1>
+    <p>{{ t("hero.subtitle") }}</p>
+    <form class="filters" method="get" action="/">
+      <input type="search" name="q" value="{{ q }}" placeholder="{{ t('filter.search') }}">
+      <select name="city">
+        <option value="">{{ t("filter.all_cities") }}</option>
+        {% for c in cities %}<option value="{{ c }}" {{ 'selected' if c == city }}>{{ c }}</option>{% endfor %}
+      </select>
+      <select name="category">
+        <option value="">{{ t("filter.all_categories") }}</option>
+        {% for c in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ t("cat." ~ c) }}</option>{% endfor %}
+      </select>
+      <button class="btn" type="submit">{{ t("filter.apply") }}</button>
+    </form>
+  </div>
+</section>
+
+<section class="wrap grid">
+  {% for card in cards %}
+    {% set e = card.event %}
+    <a class="card" href="/events/{{ e.id }}" style="--accent: {{ e.accent }}" data-testid="event-card">
+      <div class="card__top">
+        <span class="chip">{{ t("cat." ~ e.category) }}</span>
+        <div class="card__date">
+          <strong>{{ e.starts_at.strftime("%d.%m") }}</strong>
+          <span>{{ e.starts_at.strftime("%H:%M") }}</span>
+        </div>
+      </div>
+      <div class="card__body">
+        <h3>{{ e.title }}</h3>
+        <p class="muted">{{ e.venue.name }} · {{ e.venue.city }}</p>
+      </div>
+      <div class="card__stub">
+        <span>{{ t("events.from") }} <strong>{{ e.price|money }}</strong></span>
+        <span class="muted">{{ card.free }} {{ t("events.left") }}</span>
+      </div>
+    </a>
+  {% else %}
+    <p class="empty">{{ t("events.empty") }}</p>
+  {% endfor %}
+</section>
+{% endblock %}

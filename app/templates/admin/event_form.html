@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="wrap auth">
+  <form class="panel panel--wide" method="post" action="/admin/events/save">
+    <h1>{{ event.title if event else t("admin.new_event") }}</h1>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if event %}<input type="hidden" name="event_id" value="{{ event.id }}">{% endif %}
+    <label>Title<input name="title" value="{{ event.title if event else '' }}" required></label>
+    <label>Description<textarea name="description" rows="3">{{ event.description if event else '' }}</textarea></label>
+    <div class="cols">
+      <label>Category
+        <select name="category">
+          {% for c in categories %}<option value="{{ c }}" {{ 'selected' if event and event.category == c }}>{{ t("cat." ~ c) }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Venue
+        <select name="venue_id">
+          {% for v in venues %}<option value="{{ v.id }}" {{ 'selected' if event and event.venue_id == v.id }}>{{ v.city }} — {{ v.name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="cols">
+      <label>Start<input type="datetime-local" name="starts_at" value="{{ event.starts_at.strftime('%Y-%m-%dT%H:%M') if event else '' }}" required></label>
+      <label>Accent<input type="color" name="accent" value="{{ event.accent if event else '#f4a259' }}"></label>
+    </div>
+    <div class="cols">
+      <label>Price ₸<input type="number" name="price" min="0" value="{{ event.price if event else 5000 }}" required></label>
+      <label>VIP ₸<input type="number" name="vip_price" min="0" value="{{ event.vip_price if event else 10000 }}" required></label>
+      <label>VIP rows<input type="number" name="vip_rows" min="0" value="{{ event.vip_rows if event else 2 }}"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="is_published" value="true" {{ 'checked' if not event or event.is_published }}> Published</label>
+    <button class="btn btn--wide" type="submit">{{ t("admin.save") }}</button>
+  </form>
+</section>
+{% endblock %}

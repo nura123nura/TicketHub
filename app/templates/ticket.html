@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="wrap">
+  <h1 class="page-title">{{ t("ticket.title") }}</h1>
+  <p class="muted">{{ t("ticket.code") }}: <strong data-testid="booking-code">{{ booking.code }}</strong> · {{ t("status." ~ booking.status) }}</p>
+  <div class="tickets">
+    {% for tk, svg in codes %}
+      <article class="ticket" style="--accent: {{ booking.event.accent }}">
+        <div class="ticket__main">
+          <span class="chip">{{ t("cat." ~ booking.event.category) }}</span>
+          <h2>{{ booking.event.title }}</h2>
+          <p>{{ booking.event.starts_at.strftime("%d.%m.%Y · %H:%M") }}</p>
+          <p class="muted">{{ booking.event.venue.name }}, {{ booking.event.venue.city }}</p>
+          <div class="ticket__seat">
+            <div><small>{{ t("event.row") }}</small><strong>{{ tk.row }}</strong></div>
+            <div><small>{{ t("event.seat") }}</small><strong>{{ tk.seat }}</strong></div>
+            <div><small>{{ t("ticket.price") }}</small><strong>{{ tk.price|money }}</strong></div>
+          </div>
+        </div>
+        <div class="ticket__qr">
+          {{ svg }}
+          <code>{{ tk.qr_payload }}</code>
+          {% if tk.checked_in_at %}<span class="chip chip--muted">{{ t("ticket.used") }}</span>{% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+  <p class="muted">{{ t("ticket.show") }}</p>
+</section>
+{% endblock %}

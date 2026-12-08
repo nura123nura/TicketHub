@@ -1,0 +1,6 @@
+dependency,type,owner,confirm_by,status
+Төлем шлюзі (Kaspi / Halyk ePay) шарты,external,PM,2026-11-01,waiting
+Залдардың схемалары (орындар саны),customer,Analyst,2026-10-10,confirmed
+Домен tickethub.kz тіркеу,vendor,DevOps,2026-11-15,confirmed
+SMS/email провайдері,vendor,Backend,2026-11-20,waiting
+Gemini API тегін тарифі,vendor,PO,2026-12-01,confirmed

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="wrap auth">
+  <div class="panel center">
+    <h1 class="big">{{ code }}</h1>
+    <p>{{ t("error.not_found") if code == 404 else "Error" }}</p>
+    <a class="btn" href="/">{{ t("nav.events") }}</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,37 @@
+id,lang,question,expected
+1,kk,Билетті қайтаруға бола ма?,refund
+2,kk,Концертке бара алмаймын ақшамды қайтарыңыздар,refund
+3,ru,Как вернуть билет на спектакль?,refund
+4,ru,Хочу отменить бронь и получить деньги,refund
+5,en,Can I get a refund for my ticket?,refund
+6,kk,Kaspi картамен төлесем болады ма?,payment
+7,ru,Деньги списались а билета нет,payment
+8,ru,Оплата не проходит что делать,payment
+9,en,My card was charged twice,payment
+10,kk,Төлем өтпей жатыр,payment
+11,kk,Билетім қайда? Поштаға келмеді,ticket_access
+12,ru,Где найти мой билет после покупки?,ticket_access
+13,ru,Нужно ли распечатывать QR код?,ticket_access
+14,en,Where is my ticket after payment?,ticket_access
+15,kk,Кіре берісте не көрсету керек?,ticket_access
+16,kk,VIP орындар қай қатарда?,seats
+17,ru,Можно выбрать место рядом с другом?,seats
+18,en,How many seats can I book at once?,seats
+19,kk,Сахнаға жақын орын бар ма,seats
+20,ru,Сколько рядов в зале?,seats
+21,kk,Концерт сағат нешеде басталады?,schedule
+22,ru,Во сколько открывается вход?,schedule
+23,en,When does the show start?,schedule
+24,ru,По какому адресу проходит концерт?,schedule
+25,kk,Құпиясөзімді ұмытып қалдым,account
+26,ru,Не могу войти в аккаунт,account
+27,en,How do I create an account?,account
+28,kk,Оператормен сөйлескім келеді,contact
+29,ru,Дайте телефон поддержки,contact
+30,en,I want to talk to a human,contact
+31,kk,Ауа райы қандай болады?,other
+32,ru,Посоветуйте ресторан рядом,other
+33,en,Tell me a joke,other
+34,kk,Балаға жеңілдік бар ма?,other
+35,ru,Мне не пришло письмо с билетом,ticket_access
+36,kk,Ақша екі рет алынып кетті,payment

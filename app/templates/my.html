@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="wrap">
+  <h1 class="page-title">{{ t("my.title") }}</h1>
+  {% if not bookings %}<p class="empty">{{ t("my.empty") }}</p>{% endif %}
+  <div class="list">
+    {% for b in bookings %}
+      <div class="row-card" style="--accent: {{ b.event.accent }}">
+        <div>
+          <strong>{{ b.event.title }}</strong>
+          <p class="muted small">{{ b.event.starts_at.strftime("%d.%m.%Y, %H:%M") }} · {{ b.event.venue.name }} · {{ b.seats_label }}</p>
+        </div>
+        <span class="status status--{{ b.status }}">{{ t("status." ~ b.status) }}</span>
+        <span>{{ b.total|money }}</span>
+        <div class="actions">
+          {% if b.status == "paid" %}
+            <a class="btn btn--small" href="/bookings/{{ b.code }}">{{ t("my.open") }}</a>
+            <form method="post" action="/bookings/{{ b.code }}/cancel" class="inline">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn btn--small btn--ghost" type="submit">{{ t("my.refund") }}</button>
+            </form>
+          {% elif b.status == "pending" %}
+            <a class="btn btn--small" href="/bookings/{{ b.code }}/checkout">{{ t("checkout.pay") }}</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

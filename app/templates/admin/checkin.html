@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="wrap auth">
+  <form class="panel" method="post" action="/admin/checkin">
+    <h1>{{ t("admin.checkin") }}</h1>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>QR<input name="payload" value="{{ payload or '' }}" placeholder="TH-XXXXXXXX-1-1" required autofocus></label>
+    <button class="btn btn--wide" type="submit">OK</button>
+    {% if result == "ok" %}
+      <div class="alert alert--success">✓ {{ ticket.event.title }} — {{ ticket.row }} {{ t("event.row") }}, {{ ticket.seat }} {{ t("event.seat") }}</div>
+    {% elif result == "already" %}
+      <div class="alert alert--error">{{ t("ticket.used") }}: {{ ticket.checked_in_at.strftime("%d.%m %H:%M") }}</div>
+    {% elif result == "invalid" %}
+      <div class="alert alert--error">✗ Invalid ticket</div>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}

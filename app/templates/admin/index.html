@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="wrap">
+  <div class="page-head">
+    <h1 class="page-title">{{ t("admin.title") }}</h1>
+    <div>
+      <a class="btn btn--ghost" href="/admin/checkin">{{ t("admin.checkin") }}</a>
+      <a class="btn" href="/admin/events/new">{{ t("admin.new_event") }}</a>
+    </div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><small>{{ t("admin.revenue") }}</small><strong>{{ totals.revenue|money }}</strong></div>
+    <div class="kpi"><small>{{ t("admin.sold") }}</small><strong>{{ totals.sold }}</strong></div>
+    <div class="kpi"><small>{{ t("admin.occupancy") }}</small>
+      <strong>{{ (100 * totals.sold / totals.capacity)|round(1) if totals.capacity else 0 }}%</strong></div>
+  </div>
+  <table class="table table--full">
+    <thead><tr><th>{{ t("nav.events") }}</th><th></th><th class="right">{{ t("admin.sold") }}</th><th class="right">{{ t("admin.occupancy") }}</th><th class="right">{{ t("admin.revenue") }}</th><th></th></tr></thead>
+    <tbody>
+    {% for s in stats %}
+      <tr>
+        <td><strong>{{ s.event.title }}</strong>{% if not s.event.is_published %} <span class="chip chip--muted">draft</span>{% endif %}</td>
+        <td class="muted">{{ s.event.starts_at.strftime("%d.%m %H:%M") }} · {{ s.event.venue.city }}</td>
+        <td class="right">{{ s.sold }} / {{ s.capacity }}</td>
+        <td class="right"><div class="bar"><span style="width: {{ s.occupancy }}%"></span></div>{{ s.occupancy }}%</td>
+        <td class="right">{{ s.revenue|money }}</td>
+        <td class="right"><a href="/admin/events/{{ s.event.id }}/edit">✎</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
