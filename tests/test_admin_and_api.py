@@ -1,6 +1,11 @@
+import json as json_lib
 import re
+from dataclasses import replace
 
-from app.assistant import classify_keywords, detect_lang, parse_label
+import httpx
+
+from app import assistant
+from app.assistant import parse_reply
 from tests.conftest import get_csrf
 
 
@@ -56,24 +61,42 @@ def test_api_events(client):
     assert {"id", "title", "free_seats"} <= set(data[0])
 
 
-def test_assistant_endpoint(client):
+def test_assistant_without_key(client):
     data = client.post("/api/assistant", json={"question": "Билетті қалай қайтарамын?"}).json()
-    assert data["intent"] == "refund"
-    assert data["source"] == "rules"
+    assert data["source"] == "error"
+    assert "support@tickethub.kz" in data["answer"]
 
 
-def test_assistant_rules():
-    assert classify_keywords("Где мой билет? Не пришел на почту") == "ticket_access"
-    assert classify_keywords("Kaspi картамен төлесем болады ма") == "payment"
-    assert classify_keywords("hello there") == "other"
+def test_assistant_uses_gemini(client, monkeypatch):
+    calls = {}
+
+    def fake_post(url, headers, json, timeout):
+        calls["url"], calls["key"], calls["payload"] = url, headers["x-goog-api-key"], json
+        body = {"intent": "refund", "answer": "24 сағат бұрын қайтаруға болады."}
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": json_lib.dumps(body, ensure_ascii=False)}]}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(assistant, "settings", replace(assistant.settings, gemini_api_key="test-key"))
+    monkeypatch.setattr(assistant.httpx, "post", fake_post)
+    data = client.post("/api/assistant", json={"question": "Билетті қалай қайтарамын?"}).json()
+    assert data == {"intent": "refund", "answer": "24 сағат бұрын қайтаруға болады.", "source": "gemini"}
+    assert calls["key"] == "test-key"
+    assert "Qazaq Wave" in calls["payload"]["systemInstruction"]["parts"][0]["text"]
 
 
-def test_parse_label():
-    assert parse_label(" Refund\n") == "refund"
-    assert parse_label("something weird") == "other"
+def test_assistant_api_error(client, monkeypatch):
+    def fake_post(url, headers, json, timeout):
+        return httpx.Response(400, text="API key not valid", request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(assistant, "settings", replace(assistant.settings, gemini_api_key="bad-key"))
+    monkeypatch.setattr(assistant.httpx, "post", fake_post)
+    data = client.post("/api/assistant", json={"question": "hello"}).json()
+    assert data["source"] == "error"
 
 
-def test_detect_lang():
-    assert detect_lang("Қалай қайтарамын", "en") == "kk"
-    assert detect_lang("Как вернуть", "kk") == "ru"
-    assert detect_lang("How to refund", "kk") == "en"
+def test_parse_reply():
+    assert parse_reply('{"intent": "Refund", "answer": "ok"}') == ("refund", "ok")
+    assert parse_reply('{"intent": "weird", "answer": "ok"}') == ("other", "ok")
