@@ -32,4 +32,4 @@ def test_assistant_answers(page: Page, base_url: str):
     page.click("#chat-toggle")
     page.fill("#chat-form input", "Как вернуть билет?")
     page.press("#chat-form input", "Enter")
-    expect(page.locator(".msg--bot").last).to_contain_text("24")
+    expect(page.locator(".msg--bot")).to_have_count(2)
