@@ -123,7 +123,7 @@ def main() -> None:
     api_key = os.getenv("GEMINI_API_KEY")
     if api_key:
         try:
-            summary = llm_report(facts_text(data), api_key, os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"))
+            summary = llm_report(facts_text(data), api_key, os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
             report += "\n\n## AI-түйіндеме (тексерілуі керек)\n\n" + summary
         except (httpx.HTTPError, KeyError, ValueError) as err:
             report += f"\n\n_AI-түйіндеме жасалмады: {err}_"
