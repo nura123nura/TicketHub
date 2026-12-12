@@ -1,147 +1,46 @@
-import re
+import json
+import logging
 from dataclasses import dataclass
 
 import httpx
 
 from app.config import settings
 
-INTENTS = ("refund", "payment", "ticket_access", "seats", "schedule", "account", "contact", "other")
+log = logging.getLogger("tickethub.assistant")
 
-KEYWORDS: dict[str, tuple[str, ...]] = {
-    "refund": (
-        "қайтар",
-        "қайтару",
-        "ақшамды",
-        "бас тарт",
-        "возврат",
-        "вернуть",
-        "верните",
-        "отмен",
-        "refund",
-        "cancel",
-        "money back",
-    ),
-    "payment": (
-        "төле",
-        "төлем",
-        "карта",
-        "kaspi",
-        "каспи",
-        "оплат",
-        "платеж",
-        "списал",
-        "pay",
-        "card",
-        "charged",
-    ),
-    "ticket_access": (
-        "билетім",
-        "билет қайда",
-        "qr",
-        "кьюар",
-        "почта",
-        "не пришел",
-        "не пришёл",
-        "где билет",
-        "where is my ticket",
-        "lost",
-        "email",
-        "жоғалт",
-        "кіре",
-        "вход",
-        "entrance",
-    ),
-    "seats": ("орын", "қатар", "vip", "мест", "ряд", "seat", "row", "сахна"),
-    "schedule": (
-        "қашан",
-        "уақыт",
-        "басталады",
-        "сағат",
-        "когда",
-        "во сколько",
-        "начало",
-        "when",
-        "start",
-        "time",
-        "мекенжай",
-        "адрес",
-        "address",
-        "где проходит",
-    ),
-    "account": (
-        "құпиясөз",
-        "аккаунт",
-        "тіркел",
-        "кіре алмай",
-        "пароль",
-        "аккаунт",
-        "регистрац",
-        "войти",
-        "password",
-        "account",
-        "sign in",
-        "login",
-    ),
-    "contact": ("байланыс", "телефон", "оператор", "менеджер", "связ", "поддержк", "contact", "support", "human"),
+INTENTS = ("greeting", "refund", "payment", "ticket_access", "seats", "schedule", "account", "contact", "other")
+
+API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+SYSTEM_PROMPT = """You are the customer support assistant of TicketHub, an online ticket booking service in Kazakhstan.
+Answer in the same language as the user's message (Kazakh, Russian or English). Be short: 1-3 sentences.
+Use only the service rules and the event list below. If the answer is not there, say you do not know
+and suggest writing to support@tickethub.kz. Never invent prices, dates, discounts or policies.
+
+Service rules:
+- Seats are chosen on the hall map on the event page. The first rows are VIP and cost more.
+- Up to 6 seats per booking. Selected seats are held for 10 minutes until payment.
+- Payment is by card. If money was charged but no ticket appeared, send the booking code to support@tickethub.kz.
+- Paid tickets are on the "My tickets" page. Each seat has its own QR code shown at the entrance.
+- A ticket can be refunded on the "My tickets" page if the event starts in more than 24 hours.
+  Money returns to the card in 3-5 business days. Less than 24 hours before the event refunds are not possible.
+- Doors usually open one hour before the start.
+- Registration needs a name, email and a password of at least 8 characters.
+- Support: support@tickethub.kz, +7 700 000 00 00, daily 09:00-21:00.
+
+Upcoming events:
+{events}
+
+Return JSON with two fields:
+"intent": one of greeting, refund, payment, ticket_access, seats, schedule, account, contact, other
+"answer": your reply to the user
+"""
+
+UNAVAILABLE = {
+    "kk": "Кешіріңіз, AI-көмекші қазір қолжетімсіз. Сұрағыңызды support@tickethub.kz поштасына жазыңыз.",
+    "ru": "Извините, AI-помощник сейчас недоступен. Напишите, пожалуйста, на support@tickethub.kz.",
+    "en": "Sorry, the AI assistant is unavailable right now. Please write to support@tickethub.kz.",
 }
-
-ANSWERS: dict[str, dict[str, str]] = {
-    "refund": {
-        "kk": "Іс-шараға 24 сағаттан көп уақыт қалса, «Менің билеттерім» бетінде «Қайтару» батырмасын басыңыз. Ақша 3–5 жұмыс күнінде картаға қайтады.",
-        "ru": "Если до события больше 24 часов, нажмите «Вернуть» на странице «Мои билеты». Деньги вернутся на карту за 3–5 рабочих дней.",
-        "en": "If the event is more than 24 hours away, press “Refund” on the My tickets page. Money returns to your card in 3–5 business days.",
-    },
-    "payment": {
-        "kk": "Төлем картамен жүргізіледі. Ақша алынып, билет шықпаса, брондау кодын support@tickethub.kz поштасына жіберіңіз — 1 сағат ішінде тексереміз.",
-        "ru": "Оплата проходит картой. Если деньги списались, а билета нет, отправьте код брони на support@tickethub.kz — проверим в течение часа.",
-        "en": "We accept card payments. If you were charged but got no ticket, send the booking code to support@tickethub.kz and we will check within an hour.",
-    },
-    "ticket_access": {
-        "kk": "Барлық төленген билеттер «Менің билеттерім» бетінде тұрады. Билетті ашып, кіре берісте QR-кодты көрсетсеңіз болды.",
-        "ru": "Все оплаченные билеты лежат на странице «Мои билеты». Откройте билет и покажите QR-код на входе.",
-        "en": "All paid tickets are on the My tickets page. Open the ticket and show the QR code at the entrance.",
-    },
-    "seats": {
-        "kk": "Орынды іс-шара бетіндегі зал схемасынан таңдайсыз. Алғашқы қатарлар — VIP. Бір брондауда 6 орынға дейін алуға болады.",
-        "ru": "Места выбираются на схеме зала на странице события. Первые ряды — VIP. В одной брони до 6 мест.",
-        "en": "Pick seats on the hall map on the event page. Front rows are VIP. Up to 6 seats per booking.",
-    },
-    "schedule": {
-        "kk": "Күні, уақыты және мекенжайы әр іс-шараның бетінде көрсетілген. Есік әдетте басталудан 1 сағат бұрын ашылады.",
-        "ru": "Дата, время и адрес указаны на странице события. Вход обычно открывается за час до начала.",
-        "en": "Date, time and address are on each event page. Doors usually open one hour before the start.",
-    },
-    "account": {
-        "kk": "Кіру үшін тіркелген email мен құпиясөзді енгізіңіз. Құпиясөзді ұмытсаңыз, support@tickethub.kz-ке жазыңыз.",
-        "ru": "Для входа используйте email и пароль из регистрации. Если забыли пароль, напишите на support@tickethub.kz.",
-        "en": "Sign in with the email and password you registered with. Forgot the password? Write to support@tickethub.kz.",
-    },
-    "contact": {
-        "kk": "Қолдау қызметі: support@tickethub.kz, +7 700 000 00 00 (күн сайын 09:00–21:00).",
-        "ru": "Поддержка: support@tickethub.kz, +7 700 000 00 00 (ежедневно 09:00–21:00).",
-        "en": "Support: support@tickethub.kz, +7 700 000 00 00 (daily 09:00–21:00).",
-    },
-    "other": {
-        "kk": "Кешіріңіз, сұрақты түсінбедім. Билет, төлем, қайтару немесе орын туралы сұраңыз, не support@tickethub.kz-ке жазыңыз.",
-        "ru": "Не совсем понял вопрос. Спросите про билеты, оплату, возврат или места, либо напишите на support@tickethub.kz.",
-        "en": "Sorry, I did not get that. Ask about tickets, payment, refunds or seats, or write to support@tickethub.kz.",
-    },
-}
-
-PROMPT = """You classify customer messages for an online ticket booking service in Kazakhstan.
-Messages can be in Kazakh, Russian or English.
-Return exactly one label from this list and nothing else:
-refund - wants money back or to cancel a ticket
-payment - problems or questions about paying, cards, charges
-ticket_access - where to find the ticket, QR code, entering the venue
-seats - choosing seats, rows, VIP, hall layout
-schedule - date, time, address of an event, doors opening
-account - registration, sign in, password
-contact - wants a human, phone, support contacts
-other - anything else
-
-Message: {question}
-Label:"""
 
 
 @dataclass
@@ -151,57 +50,43 @@ class Reply:
     source: str
 
 
-def classify_keywords(text: str) -> str:
-    lowered = text.lower()
-    scores = {intent: 0 for intent in KEYWORDS}
-    for intent, words in KEYWORDS.items():
-        for word in words:
-            if word in lowered:
-                scores[intent] += 1
-    best = max(scores, key=lambda k: scores[k])
-    return best if scores[best] > 0 else "other"
+def parse_reply(raw: str) -> tuple[str, str]:
+    data = json.loads(raw)
+    intent = str(data.get("intent", "other")).strip().lower()
+    answer = str(data.get("answer", "")).strip()
+    if not answer:
+        raise ValueError("empty answer")
+    return (intent if intent in INTENTS else "other"), answer
 
 
-def parse_label(raw: str) -> str:
-    match = re.search(r"[a-z_]+", raw.strip().lower())
-    label = match.group(0) if match else "other"
-    return label if label in INTENTS else "other"
-
-
-def classify_llm(text: str, api_key: str, model: str, timeout: float = 8.0) -> str:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+def ask_gemini(question: str, events: str, api_key: str, model: str, timeout: float = 15.0) -> tuple[str, str]:
     payload = {
-        "contents": [{"parts": [{"text": PROMPT.format(question=text[:500])}]}],
-        "generationConfig": {"temperature": 0, "maxOutputTokens": 8},
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT.format(events=events or "none")}]},
+        "contents": [{"role": "user", "parts": [{"text": question[:500]}]}],
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400, "responseMimeType": "application/json"},
     }
-    response = httpx.post(url, params={"key": api_key}, json=payload, timeout=timeout)
+    response = httpx.post(
+        API_URL.format(model=model),
+        headers={"x-goog-api-key": api_key},
+        json=payload,
+        timeout=timeout,
+    )
     response.raise_for_status()
-    data = response.json()
-    raw = data["candidates"][0]["content"]["parts"][0]["text"]
-    return parse_label(raw)
+    raw = response.json()["candidates"][0]["content"]["parts"][0]["text"]
+    return parse_reply(raw)
 
 
-def detect_lang(text: str, fallback: str) -> str:
-    if re.search(r"[әғқңөұүһі]", text.lower()):
-        return "kk"
-    if re.search(r"[а-яё]", text.lower()):
-        return "ru"
-    if re.search(r"[a-z]", text.lower()):
-        return "en"
-    return fallback
-
-
-def answer(question: str, lang: str) -> Reply:
+def answer(question: str, lang: str, events: str = "") -> Reply:
     question = question.strip()
-    reply_lang = detect_lang(question, lang)
-    intent, source = None, "rules"
-    if settings.gemini_api_key:
-        try:
-            intent = classify_llm(question, settings.gemini_api_key, settings.gemini_model)
-            source = "llm"
-        except (httpx.HTTPError, KeyError, IndexError, ValueError):
-            intent = None
-    if intent is None:
-        intent = classify_keywords(question)
-        source = "rules"
-    return Reply(intent=intent, answer=ANSWERS[intent][reply_lang], source=source)
+    if not settings.gemini_api_key:
+        log.warning("GEMINI_API_KEY is not set")
+        return Reply(intent="unavailable", answer=UNAVAILABLE[lang], source="error")
+    try:
+        intent, text = ask_gemini(question, events, settings.gemini_api_key, settings.gemini_model)
+    except httpx.HTTPStatusError as err:
+        log.warning("Gemini API error %s: %s", err.response.status_code, err.response.text[:300])
+        return Reply(intent="unavailable", answer=UNAVAILABLE[lang], source="error")
+    except (httpx.HTTPError, KeyError, IndexError, ValueError) as err:
+        log.warning("Gemini API unavailable: %r", err)
+        return Reply(intent="unavailable", answer=UNAVAILABLE[lang], source="error")
+    return Reply(intent=intent, answer=text, source="gemini")
