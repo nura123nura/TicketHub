@@ -20,7 +20,8 @@ done = (milestones["status"] == "done").mean() * 100
 plan, fact = budget["plan"].sum(), budget["fact"].sum()
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Белестер орындалды", f"{done:.0f}%")
-c2.metric("Бюджет игерілді", f"{fact / plan * 100:.0f}%", f"{fact - plan:+,} ₸".replace(",", " "))
+spent, planned = f"{fact:,} ₸".replace(",", " "), f"жоспар {plan:,} ₸".replace(",", " ")
+c2.metric("Нақты шығын (оқу жобасы)", spent, planned, delta_color="off")
 c3.metric("Ашық тәуекелдер (score ≥ 12)", int((risks["score"] >= 12).sum()))
 c4.metric("Throughput (соңғы спринт)", int(flow.iloc[-1]["throughput"]))
 
