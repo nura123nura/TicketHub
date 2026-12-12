@@ -57,7 +57,19 @@ def seats(event_id: int, db: Session = Depends(get_db)):
 @router.post("/assistant")
 def ask(body: AssistantIn, request: Request, db: Session = Depends(get_db)):
     lang = current_lang(request)
-    reply = assistant.answer(body.question, lang)
+    upcoming = db.scalars(
+        select(Event)
+        .options(joinedload(Event.venue))
+        .where(Event.is_published.is_(True), Event.starts_at >= utcnow())
+        .order_by(Event.starts_at)
+        .limit(20)
+    ).all()
+    events = "\n".join(
+        f"- {e.title} | {e.starts_at:%d.%m.%Y %H:%M} | {e.venue.name}, {e.venue.city}, {e.venue.address} | "
+        f"from {e.price} KZT, VIP {e.vip_price} KZT | {free_seat_count(db, e)} seats left"
+        for e in upcoming
+    )
+    reply = assistant.answer(body.question, lang, events)
     db.add(AssistantLog(question=body.question, intent=reply.intent, source=reply.source, lang=lang))
     db.commit()
     return {"intent": reply.intent, "answer": reply.answer, "source": reply.source}
